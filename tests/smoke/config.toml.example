@@ -1,0 +1,56 @@
+# coder-scaletest configuration. Copy to ./config.toml and edit before use.
+# Run with: python -m coder_scaletest --config ./config.toml
+
+[coder]
+url = "https://coder.example.com"
+admin_token = "coder-session-xxxxxxxx"   # admin role required (mints per-user tokens)
+verify_tls = true                        # set false for self-signed clusters
+
+[run]
+log_file = "./out/run.log"
+results_dir = "./out/results"            # JSONL files + summary.json land here
+log_level = "INFO"
+
+[users]
+count = 50                               # how many existing users to pick
+filter_regex = "^load-test-"             # optional: only pick matching usernames
+exclude_admins = true                    # skip admin/owner roles
+selection = "first"                      # "first" | "random"
+
+[workspaces]
+template_name = "ubuntu-dev"             # must exist on the cluster; with the tcp-echo app
+per_user = 2                             # workspaces per selected user
+name_prefix = "scaletest"                # workspaces named "<prefix>-<user>-<index>-<run_id>"
+ready_timeout_seconds = 600
+build_concurrency = 20                   # max in-flight create-workspace API calls
+in_flight_file = "./out/workspaces-in-flight.jsonl"   # used by --cleanup-orphans
+parameters = {}                          # template parameters, e.g., { region = "us-west-1" }
+
+[stages]
+enabled = ["s2_ssh", "s3_web_terminal", "s4_app_traffic", "s5_dashboard"]
+                                         # s0 (select), s1 (provision), s6 (cleanup) ALWAYS run
+
+[stage.ssh]
+concurrency = 100
+attempts_per_workspace = 1
+echo_payload_bytes = 64
+timeout_seconds = 30
+
+[stage.web_terminal]
+concurrency = 100
+attempts_per_workspace = 1
+echo_payload_bytes = 64
+timeout_seconds = 30
+
+[stage.app_traffic]
+app_slug = "tcp-echo"                    # must be a TCP-echo app baked into the template
+concurrency = 100
+attempts_per_workspace = 1
+echo_payload_bytes = 64
+timeout_seconds = 30
+
+[stage.dashboard]
+concurrency = 10                         # cap on concurrent Chromium instances (memory-bound)
+page_load_timeout_seconds = 60
+ready_selector = "[data-testid='workspaces-table']"   # verify against your Coder version
+headless = true
